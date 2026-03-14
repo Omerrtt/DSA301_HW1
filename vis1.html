@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Vis 1: Economy vs Demographics (4D Bubble Chart)</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8f9fa; text-align: center; margin: 0; padding: 20px;}
+        #chart-container { background: white; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); display: inline-block; padding: 20px; position: relative; margin-top: 10px;}
+        .controls { margin-top: 20px; display: flex; justify-content: center; align-items: center; gap: 15px; }
+        button { padding: 10px 20px; font-size: 16px; font-weight: bold; cursor: pointer; background-color: #007bff; color: white; border: none; border-radius: 5px; transition: 0.3s;}
+        button:hover { background-color: #0056b3; }
+        input[type=range] { width: 400px; cursor: pointer;}
+        .year-label { font-size: 24px; font-weight: bold; color: #333; width: 60px;}
+        .tooltip { position: absolute; text-align: left; padding: 12px; font-size: 13px; background: rgba(0,0,0,0.8); color: white; border-radius: 6px; pointer-events: none; opacity: 0; transition: opacity 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.3); z-index: 10;}
+        .bg-year { fill: #e9ecef; font-size: 180px; font-weight: bold; text-anchor: middle; font-family: sans-serif; }
+        .legend-title { font-weight: bold; font-size: 13px; fill: #333; }
+    </style>
+</head>
+<body>
+    
+    <div id="chart-container">
+        <div id="vis"></div>
+        <div class="tooltip" id="tooltip"></div>
+    </div>
+
+    <div class="controls">
+        <button id="play-button">Play ▶</button>
+        <input type="range" id="year-slider" min="2008" max="2024" value="2008" step="1">
+        <div class="year-label" id="year-display">2008</div>
+    </div>
+
+    <script>
+        const rawData = [{"Year":2008,"City":"Adana","Population":2026319,"Births":41209.0,"GDP":7727.0,"Household":4.2},{"Year":2008,"City":"Ankara","Population":4548939,"Births":74868.0,"GDP":16686.0,"Household":3.6},{"Year":2008,"City":"Istanbul","Population":12697164,"Births":226109.0,"GDP":18894.0,"Household":3.8},{"Year":2008,"City":"Izmir","Population":3795978,"Births":54433.0,"GDP":13159.0,"Household":3.4},{"Year":2008,"City":"Mugla","Population":791424,"Births":10850.0,"GDP":12372.0,"Household":3.2},{"Year":2008,"City":"Van","Population":1004369,"Births":29577.0,"GDP":3552.0,"Household":6.9},{"Year":2009,"City":"Adana","Population":2062226,"Births":37699.0,"GDP":6553.0,"Household":4.2},{"Year":2009,"City":"Ankara","Population":4650802,"Births":68342.0,"GDP":13725.0,"Household":3.5},{"Year":2009,"City":"Istanbul","Population":12915158,"Births":210441.0,"GDP":15273.0,"Household":3.8},{"Year":2009,"City":"Izmir","Population":3868308,"Births":50838.0,"GDP":10506.0,"Household":3.4},{"Year":2009,"City":"Mugla","Population":802381,"Births":10743.0,"GDP":10255.0,"Household":3.2},{"Year":2009,"City":"Van","Population":1022310,"Births":30342.0,"GDP":3196.0,"Household":7.1},{"Year":2010,"City":"Adana","Population":2085225,"Births":37219.0,"GDP":7853.0,"Household":4.11},{"Year":2010,"City":"Ankara","Population":4771716,"Births":68271.0,"GDP":15700.0,"Household":3.37},{"Year":2010,"City":"Istanbul","Population":13255685,"Births":213821.0,"GDP":17283.0,"Household":3.7},{"Year":2010,"City":"Izmir","Population":3948848,"Births":50303.0,"GDP":12461.0,"Household":3.25},{"Year":2010,"City":"Mugla","Population":817503,"Births":10784.0,"GDP":12198.0,"Household":3.07},{"Year":2010,"City":"Van","Population":1035418,"Births":30302.0,"GDP":3861.0,"Household":6.97},{"Year":2011,"City":"Adana","Population":2108805,"Births":36886.0,"GDP":8207.0,"Household":4.06},{"Year":2011,"City":"Ankara","Population":4890893,"Births":69262.0,"GDP":16363.0,"Household":3.3},{"Year":2011,"City":"Istanbul","Population":13624240,"Births":213441.0,"GDP":18467.0,"Household":3.63},{"Year":2011,"City":"Izmir","Population":3965232,"Births":50963.0,"GDP":13295.0,"Household":3.2},{"Year":2011,"City":"Mugla","Population":838324,"Births":10661.0,"GDP":12495.0,"Household":3.03},{"Year":2011,"City":"Van","Population":1022532,"Births":29526.0,"GDP":3956.0,"Household":6.69},{"Year":2012,"City":"Adana","Population":2125635,"Births":38181.0,"GDP":8535.0,"Household":4.0},{"Year":2012,"City":"Ankara","Population":4965542,"Births":71596.0,"GDP":16647.0,"Household":3.25},{"Year":2012,"City":"Istanbul","Population":13854740,"Births":226594.0,"GDP":19228.0,"Household":3.57},{"Year":2012,"City":"Izmir","Population":4005459,"Births":53971.0,"GDP":13789.0,"Household":3.16},{"Year":2012,"City":"Mugla","Population":851145,"Births":11176.0,"GDP":12714.0,"Household":3.0},{"Year":2012,"City":"Van","Population":1051975,"Births":29217.0,"GDP":5086.0,"Household":6.43},{"Year":2013,"City":"Adana","Population":2149260,"Births":38698.0,"GDP":9108.0,"Household":3.92},{"Year":2013,"City":"Ankara","Population":5045083,"Births":72976.0,"GDP":18488.0,"Household":3.21},{"Year":2013,"City":"Istanbul","Population":14160467,"Births":229390.0,"GDP":20896.0,"Household":3.53},{"Year":2013,"City":"Izmir","Population":4061074,"Births":53376.0,"GDP":14578.0,"Household":3.12},{"Year":2013,"City":"Mugla","Population":866665,"Births":11018.0,"GDP":13183.0,"Household":2.97},{"Year":2013,"City":"Van","Population":1070113,"Births":30710.0,"GDP":4496.0,"Household":6.04},{"Year":2014,"City":"Adana","Population":2165595,"Births":39953.0,"GDP":8494.0,"Household":3.87},{"Year":2014,"City":"Ankara","Population":5150072,"Births":76659.0,"GDP":17225.0,"Household":3.19},{"Year":2014,"City":"Istanbul","Population":14377018,"Births":242397.0,"GDP":20136.0,"Household":3.51},{"Year":2014,"City":"Izmir","Population":4113072,"Births":55906.0,"GDP":13828.0,"Household":3.09},{"Year":2014,"City":"Mugla","Population":894509,"Births":11295.0,"GDP":12854.0,"Household":2.93},{"Year":2014,"City":"Van","Population":1085542,"Births":30755.0,"GDP":4156.0,"Household":5.76},{"Year":2015,"City":"Adana","Population":2183167,"Births":39467.0,"GDP":7537.0,"Household":3.82},{"Year":2015,"City":"Ankara","Population":5270575,"Births":77368.0,"GDP":15273.0,"Household":3.15},{"Year":2015,"City":"Istanbul","Population":14657434,"Births":242888.0,"GDP":18031.0,"Household":3.48},{"Year":2015,"City":"Izmir","Population":4168415,"Births":55946.0,"GDP":12209.0,"Household":3.06},{"Year":2015,"City":"Mugla","Population":908877,"Births":11413.0,"GDP":11418.0,"Household":2.92},{"Year":2015,"City":"Van","Population":1096397,"Births":29832.0,"GDP":3781.0,"Household":5.5},{"Year":2016,"City":"Adana","Population":2201670,"Births":38173.0,"GDP":7628.0,"Household":3.78},{"Year":2016,"City":"Ankara","Population":5346518,"Births":76388.0,"GDP":15597.0,"Household":3.14},{"Year":2016,"City":"Istanbul","Population":14804116,"Births":240027.0,"GDP":17545.0,"Household":3.46},{"Year":2016,"City":"Izmir","Population":4223545,"Births":54623.0,"GDP":12381.0,"Household":3.04},{"Year":2016,"City":"Mugla","Population":923773,"Births":11302.0,"GDP":10658.0,"Household":2.9},{"Year":2016,"City":"Van","Population":1100190,"Births":28824.0,"GDP":3949.0,"Household":5.32},{"Year":2017,"City":"Adana","Population":2216475,"Births":37365.0,"GDP":7182.0,"Household":3.74},{"Year":2017,"City":"Ankara","Population":5445026,"Births":75902.0,"GDP":14419.0,"Household":3.11},{"Year":2017,"City":"Istanbul","Population":15029231,"Births":233220.0,"GDP":17136.0,"Household":3.44},{"Year":2017,"City":"Izmir","Population":4279677,"Births":53895.0,"GDP":12196.0,"Household":3.02},{"Year":2017,"City":"Mugla","Population":938751,"Births":11122.0,"GDP":10592.0,"Household":2.89},{"Year":2017,"City":"Van","Population":1106891,"Births":28682.0,"GDP":3952.0,"Household":5.17},{"Year":2018,"City":"Adana","Population":2220125,"Births":35387.0,"GDP":6231.0,"Household":3.7},{"Year":2018,"City":"Ankara","Population":5503985,"Births":73270.0,"GDP":13679.0,"Household":3.1},{"Year":2018,"City":"Istanbul","Population":15067724,"Births":223223.0,"GDP":15580.0,"Household":3.39},{"Year":2018,"City":"Izmir","Population":4320519,"Births":51617.0,"GDP":11334.0,"Household":2.98},{"Year":2018,"City":"Mugla","Population":967487,"Births":10858.0,"GDP":10205.0,"Household":2.86},{"Year":2018,"City":"Van","Population":1123784,"Births":27315.0,"GDP":3468.0,"Household":5.08},{"Year":2019,"City":"Adana","Population":2237940,"Births":33366.0,"GDP":5977.0,"Household":3.64},{"Year":2019,"City":"Ankara","Population":5639076,"Births":68684.0,"GDP":13535.0,"Household":3.06},{"Year":2019,"City":"Istanbul","Population":15519267,"Births":208685.0,"GDP":14600.0,"Household":3.33},{"Year":2019,"City":"Izmir","Population":4367251,"Births":48046.0,"GDP":10420.0,"Household":2.95},{"Year":2019,"City":"Mugla","Population":983142,"Births":10281.0,"GDP":9914.0,"Household":2.82},{"Year":2019,"City":"Van","Population":1136757,"Births":26895.0,"GDP":3354.0,"Household":4.92},{"Year":2020,"City":"Adana","Population":2258718,"Births":30911.0,"GDP":5799.0,"Household":3.57},{"Year":2020,"City":"Ankara","Population":5663322,"Births":63807.0,"GDP":13002.0,"Household":3.02},{"Year":2020,"City":"Istanbul","Population":15462452,"Births":192857.0,"GDP":13395.0,"Household":3.27},{"Year":2020,"City":"Izmir","Population":4394694,"Births":44691.0,"GDP":9531.0,"Household":2.91},{"Year":2020,"City":"Mugla","Population":1000773,"Births":10016.0,"GDP":8248.0,"Household":2.79},{"Year":2020,"City":"Van","Population":1149342,"Births":24649.0,"GDP":3148.0,"Household":4.79},{"Year":2021,"City":"Adana","Population":2263373,"Births":29989.0,"GDP":6664.0,"Household":3.49},{"Year":2021,"City":"Ankara","Population":5747325,"Births":60214.0,"GDP":14287.0,"Household":2.96},{"Year":2021,"City":"Istanbul","Population":15840900,"Births":181197.0,"GDP":15114.0,"Household":3.22},{"Year":2021,"City":"Izmir","Population":4425789,"Births":43376.0,"GDP":11206.0,"Household":2.85},{"Year":2021,"City":"Mugla","Population":1021141,"Births":9651.0,"GDP":9341.0,"Household":2.74},{"Year":2021,"City":"Van","Population":1141015,"Births":22683.0,"GDP":3138.0,"Household":4.61},{"Year":2022,"City":"Adana","Population":2274106,"Births":29683.0,"GDP":7579.0,"Household":3.39},{"Year":2022,"City":"Ankara","Population":5782285,"Births":58020.0,"GDP":14887.0,"Household":2.92},{"Year":2022,"City":"Istanbul","Population":15907951,"Births":171187.0,"GDP":16712.0,"Household":3.18},{"Year":2022,"City":"Izmir","Population":4462056,"Births":41900.0,"GDP":12898.0,"Household":2.81},{"Year":2022,"City":"Mugla","Population":1048185,"Births":9269.0,"GDP":11270.0,"Household":2.71},{"Year":2022,"City":"Van","Population":1128749,"Births":21953.0,"GDP":3396.0,"Household":4.36},{"Year":2023,"City":"Adana","Population":2270298,"Births":27068.0,"GDP":9407.0,"Household":3.32},{"Year":2023,"City":"Ankara","Population":5803482,"Births":54404.0,"GDP":20122.0,"Household":2.92},{"Year":2023,"City":"Istanbul","Population":15655924,"Births":157378.0,"GDP":20927.0,"Household":3.15},{"Year":2023,"City":"Izmir","Population":4479525,"Births":38864.0,"GDP":15019.0,"Household":2.79},{"Year":2023,"City":"Mugla","Population":1066736,"Births":8951.0,"GDP":13461.0,"Household":2.72},{"Year":2023,"City":"Van","Population":1127612,"Births":19338.0,"GDP":4741.0,"Household":4.27},{"Year":2024,"City":"Adana","Population":2280484,"Births":26187.0,"GDP":10692.0,"Household":3.28},{"Year":2024,"City":"Ankara","Population":5864049,"Births":52198.0,"GDP":24031.0,"Household":2.89},{"Year":2024,"City":"Istanbul","Population":15701602,"Births":154550.0,"GDP":24452.0,"Household":3.13},{"Year":2024,"City":"Izmir","Population":4493242,"Births":36709.0,"GDP":16949.0,"Household":2.77},{"Year":2024,"City":"Mugla","Population":1081867,"Births":8619.0,"GDP":16040.0,"Household":2.72},{"Year":2024,"City":"Van","Population":1118087,"Births":18756.0,"GDP":6185.0,"Household":4.22}];
+        
+        const margin = {top: 40, right: 200, bottom: 60, left: 60}, 
+              width = 1000 - margin.left - margin.right,
+              height = 550 - margin.top - margin.bottom;
+
+        const svg = d3.select("#vis").append("svg")
+            .attr("width", width + margin.left + margin.right)
+            .attr("height", height + margin.top + margin.bottom)
+            .append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+
+        const yearBg = svg.append("text").attr("class", "bg-year")
+            .attr("x", width / 2).attr("y", height / 2 + 60).text("2008");
+
+        const xScale = d3.scaleLinear().domain([0, d3.max(rawData, d => d.GDP) * 1.1]).range([0, width]);
+        const yScale = d3.scaleLinear().domain([d3.min(rawData, d => d.Household) - 0.5, d3.max(rawData, d => d.Household) + 0.5]).range([height, 0]);
+        const rScale = d3.scaleSqrt().domain([0, d3.max(rawData, d => d.Population)]).range([5, 55]);
+        
+        const maxBirths = d3.max(rawData, d => d.Births);
+        const opacityScale = d3.scaleLinear().domain([0, maxBirths]).range([0.15, 1]);
+
+        const colorScale = d3.scaleOrdinal()
+            .domain(["Adana", "Ankara", "Istanbul", "Izmir", "Mugla", "Van"])
+            .range(["#ff7f0e", "#2ca02c", "#d62728", "#1f77b4", "#9467bd", "#8c564b"]);
+
+        svg.append("g").attr("transform", `translate(0,${height})`).call(d3.axisBottom(xScale).ticks(8).tickFormat(d => "$" + d.toLocaleString())).style("font-size", "12px");
+        svg.append("text").attr("text-anchor", "end").attr("x", width).attr("y", height + 40).text("GDP per Capita ($)").style("font-weight", "bold");
+
+        svg.append("g").call(d3.axisLeft(yScale)).style("font-size", "12px");
+        svg.append("text").attr("text-anchor", "end").attr("transform", "rotate(-90)").attr("y", -40).attr("x", 0).text("Average Household Size").style("font-weight", "bold");
+
+        const tooltip = d3.select("#tooltip");
+        const bubbleGroup = svg.append("g");
+        
+        // 1. ŞEHİR LEJANTI
+        const colorLegend = svg.selectAll(".legend").data(colorScale.domain()).enter().append("g")
+            .attr("transform", (d, i) => `translate(${width + 30},${i * 25})`);
+            
+        colorLegend.append("circle").attr("cx", 10).attr("cy", 10).attr("r", 7).style("fill", colorScale);
+        colorLegend.append("text").attr("x", 25).attr("y", 10).attr("dy", ".35em").text(d => d).style("font-size", "13px");
+
+        // 2. DOĞUM LEJANTI / OPAKLIK
+        const opLegend = svg.append("g").attr("transform", `translate(${width + 30}, 180)`);
+        opLegend.append("text").attr("x", 0).attr("y", 0).text("Color Intensity: Births").attr("class", "legend-title");
+        
+        const opData = [maxBirths * 0.25, maxBirths * 0.5, maxBirths]; 
+        const opItems = opLegend.selectAll(".op-item").data(opData).enter().append("g")
+            .attr("transform", (d, i) => `translate(0, ${20 + i * 25})`);
+            
+        opItems.append("circle")
+            .attr("cx", 10).attr("cy", 5).attr("r", 7)
+            .style("fill", "#007bff")
+            .style("fill-opacity", d => opacityScale(d))
+            .style("stroke", "#333");
+            
+        opItems.append("text").attr("x", 25).attr("y", 5).attr("dy", ".35em")
+            .text(d => "< " + Math.round(d/1000) + "k births").style("font-size", "12px");
+
+        // 3. NÜFUS LEJANTI / BOYUT
+        const sizeLegend = svg.append("g").attr("transform", `translate(${width + 30}, 420)`);
+        sizeLegend.append("text").attr("x", 0).attr("y", -120).text("Bubble Size: Population").attr("class", "legend-title");
+            
+        const legendSizes = [1000000, 5000000, 15000000];
+        
+        sizeLegend.selectAll(".size-circle").data(legendSizes.slice().reverse()).enter().append("circle")
+            .attr("cx", 30).attr("cy", d => -rScale(d)).attr("r", d => rScale(d))
+            .style("fill", "none").style("stroke", "#555").style("stroke-width", 1.5).style("stroke-dasharray", "3,3");
+            
+        sizeLegend.selectAll(".size-line").data(legendSizes).enter().append("line")
+            .attr("x1", 30).attr("y1", d => -rScale(d) * 2).attr("x2", 80).attr("y2", d => -rScale(d) * 2)
+            .style("stroke", "#555").style("stroke-dasharray", "2,2");
+            
+        sizeLegend.selectAll(".size-text").data(legendSizes).enter().append("text")
+            .attr("x", 85).attr("y", d => -rScale(d) * 2).attr("dy", "0.3em").style("font-size", "11px").style("fill", "#333")
+            .text(d => (d / 1000000) + "M");
+
+        function updateChart(year) {
+            yearBg.text(year);
+            d3.select("#year-display").text(year);
+            d3.select("#year-slider").property("value", year);
+
+            const currentData = rawData.filter(d => d.Year == year);
+            const circles = bubbleGroup.selectAll(".data-circle").data(currentData, d => d.City);
+
+            circles.join(
+                enter => enter.append("circle")
+                    .attr("class", "data-circle")
+                    .attr("cx", d => xScale(d.GDP))
+                    .attr("cy", d => yScale(d.Household))
+                    .attr("r", 0) 
+                    .style("fill", d => colorScale(d.City))
+                    .style("fill-opacity", d => opacityScale(d.Births)) 
+                    .style("stroke", "#333")
+                    .style("stroke-width", 1.5)
+                    .on("mouseover", function(event, d) {
+                        d3.select(this).style("stroke", "#000").style("stroke-width", 3).style("fill-opacity", 1);
+                        tooltip.transition().duration(200).style("opacity", 1);
+                        tooltip.html(`<b>${d.City} (${d.Year})</b><br/>Pop: ${d.Population.toLocaleString()}<br/>GDP: $${d.GDP.toLocaleString()}<br/>Household: ${d.Household}<br/>Births: ${d.Births.toLocaleString()}`)
+                            .style("left", (event.pageX + 15) + "px")
+                            .style("top", (event.pageY - 28) + "px");
+                    })
+                    .on("mouseout", function(event, d) {
+                        d3.select(this).style("stroke", "#333").style("stroke-width", 1.5).style("fill-opacity", opacityScale(d.Births));
+                        tooltip.transition().duration(500).style("opacity", 0);
+                    })
+                    .call(enter => enter.transition().duration(800)
+                        .attr("r", d => rScale(d.Population))),
+                update => update.transition().duration(800).ease(d3.easeCubicOut)
+                    .attr("cx", d => xScale(d.GDP))
+                    .attr("cy", d => yScale(d.Household))
+                    .attr("r", d => rScale(d.Population))
+                    .style("fill-opacity", d => opacityScale(d.Births)) 
+            );
+        }
+
+        let playing = false, timer, currentYear = 2008;
+
+        d3.select("#play-button").on("click", function() {
+            if (playing) {
+                clearInterval(timer);
+                d3.select(this).text("Play ▶").style("background-color", "#007bff");
+                playing = false;
+            } else {
+                d3.select(this).text("Pause ⏸").style("background-color", "#dc3545");
+                playing = true;
+                timer = setInterval(() => {
+                    currentYear++;
+                    if (currentYear > 2024) currentYear = 2008;
+                    updateChart(currentYear);
+                }, 1200); 
+            }
+        });
+
+        d3.select("#year-slider").on("input", function() {
+            if (playing) { clearInterval(timer); playing = false; d3.select("#play-button").text("Play ▶").style("background-color", "#007bff"); }
+            currentYear = +this.value;
+            updateChart(currentYear);
+        });
+
+        updateChart(currentYear);
+    </script>
+</body>
+</html>
